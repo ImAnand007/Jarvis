@@ -1,17 +1,17 @@
 # Jarvis Local Assistant
 
-Jarvis runs as a local Windows desktop app. The chat window and built-in skills do not require an AI model, cloud account, or API key. AI is optional.
+Jarvis is a Windows desktop assistant for quick tasks such as opening a known app, setting a reminder, checking system readings and looking up information. You can type requests or use the microphone. The built-in commands work with AI services turned off.
 
 ## Run
 
-Double-click **`Start Jarvis.cmd`**. It uses the project's own Python 3.13 in `.venv`, which has all the packages. `py jarvis.py` may pick a newer Python without them.
-
-To set up `.venv` again, or on another PC:
+Use Windows with Python 3.13 and the WebView2 runtime. In a fresh checkout, open PowerShell in the repository root and set up the project environment.
 
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+
+Double-click **Start Jarvis.cmd** to launch the app, then try a built-in request such as **Open Calculator**. The launcher uses the Python environment you just created.
 
 The wake word and speech models, about 150 MB, are kept in `models`. Jarvis downloads them on first use if they are missing.
 
@@ -46,9 +46,11 @@ The default desktop window uses WebView2. To use the classic window, run `.\.ven
 
 If you turn off **Wake word** in Settings, Jarvis treats everything it hears as a request and sends the audio to Google for transcription. If Google is unreachable, Jarvis shows **OFFLINE** and stops listening. Speech output runs locally. Jarvis uses the Kokoro British voice when `kokoro-onnx` is installed and `kokoro-v1.0.onnx` and `voices-v1.0.bin` are in `models\voice` (get both from https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1); otherwise it uses the Windows voice through `pyttsx3`. Web search, weather, news and Wikipedia require a connection. The main assistant uses Open-Meteo for weather and Google News RSS for headlines without API keys.
 
-## Optional AI
+## Desktop permissions and optional AI
 
-The local assistant works without any AI. You can turn on a cloud service or run a model on your own PC with Ollama. Both can use only the built-in skills listed below. If the AI is unavailable, Jarvis says why and uses its built-in skills.
+The normal assistant uses fixed skills. If you configure a cloud provider or local Ollama model, it can request the supported skills through the app. Screen capture requires confirmation. Screen questions, local SkyDive, provider-backed SkyDive and Pilot have separate permission prompts. Read the prompt to see what is being requested, use Escape to decline, and start a new chat to clear conversation permissions.
+
+SkyDive can operate supported Windows controls after you start a task and grant the permissions it requests. Use the mouse or keyboard to take over. For screen data handling, see [SkyDive](#skydive) below.
 
 ### Cloud AI
 
@@ -116,8 +118,6 @@ To launch the older `jarvis2.0.py` dashboard explicitly, run it from the project
 ```
 
 `jarvis2.0.py` uses the shared desktop interface through `New folder\files\ai_assistant_ui.py`. It has broader system controls than the main assistant. The **Legacy commands** label identifies this window. If the dashboard import fails, `jarvis2.0.py` reports the import error and falls back to voice-only mode.
-
-The alternate launcher is archived at `deleted items to be deleted\New folder\files\jarvis_main.py`. To use it again, restore it to `New folder\files\jarvis_main.py` alongside `ai_assistant_ui.py`.
 
 ## Optional legacy modules
 
