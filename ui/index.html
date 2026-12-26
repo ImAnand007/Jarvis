@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="console">
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="orb" aria-hidden="true"></canvas>
+<header>
+  <h1><svg viewBox="0 0 42 40" aria-hidden="true"><path d="M9 4h30L26 29q-2 4-7 4H8l4-7h7l8-15H5z"/><path d="M6 15h14l-4 7H2z"/></svg>Jarvis</h1>
+  <button id="brain" title="Change AI service"><i></i><span id="brain-name">Starting</span><i data-icon="down"></i></button>
+  <span class="gap"></span>
+  <button id="palette-open" title="Browse skills (Ctrl K)" aria-label="Skills"><i data-icon="grid"></i><span>Skills</span> <kbd>Ctrl K</kbd></button>
+  <button id="speech" class="icon" aria-label="Spoken replies" title="Spoken replies"><i data-icon="sound"></i></button>
+  <button id="settings-open" class="icon" title="Settings" aria-label="Settings"><i data-icon="settings"></i></button>
+</header>
+<main>
+  <aside id="deck" aria-label="Today">
+    <div id="today"><div class="eyebrow"><i data-icon="clock"></i>Local time</div>
+      <div class="time"><time id="hour"></time><span id="seconds"></span><span id="period"></span></div>
+      <p id="date"></p>
+    </div>
+    <section id="launch-box"><h2 class="eyebrow">Quick actions</h2><div id="launch"></div></section>
+  </aside>
+  <section id="core" aria-label="Status">
+    <div id="dial">
+      <svg id="ring" viewBox="-290 -290 580 580" aria-hidden="true"></svg>
+      <dl id="usage" aria-label="System monitor"></dl>
+      <button id="touch" type="button" aria-label="Microphone" title="Talk to Jarvis (Ctrl M)"></button>
+    </div>
+    <div id="state" role="status">
+      <div class="signal"><i></i><strong id="state-title">Starting</strong><i></i></div>
+      <span id="state-detail"></span>
+    </div>
+  </section>
+  <aside id="side">
+    <section id="talk" class="panel" aria-label="Conversation">
+      <div class="panel-head">
+        <h2><i data-icon="chat"></i>Conversation</h2>
+        <button class="icon" id="new-chat" aria-label="New chat" title="New chat (Ctrl N)"><i data-icon="edit"></i></button>
+        <button class="icon" id="expand" aria-label="Expand conversation" title="Expand conversation"><i data-icon="expand"></i></button>
+      </div>
+      <p id="chat-status" role="status"></p>
+      <div id="log" role="log" aria-label="Messages" aria-live="polite"></div>
+      <button id="latest" hidden><i data-icon="down"></i>Latest</button>
+    </section>
+    <section class="panel" id="organizer">
+      <div class="panel-head">
+        <button id="memory-open" title="View reminders and memory"><i data-icon="bell"></i>Reminders <i data-icon="right"></i></button>
+        <button class="icon" id="remind" title="Set a reminder" aria-label="Set a reminder"><i data-icon="plus"></i></button>
+      </div>
+      <button id="summary" title="View reminders and memory"></button>
+      <button id="remember" title="View saved memories"><i data-icon="memory"></i>Memory<span id="count"></span></button>
+    </section>
+  </aside>
+</main>
+<div id="dock">
+  <form id="composer">
+    <button type="button" id="mic" aria-pressed="false" title="Microphone (Ctrl M)" aria-label="Microphone"><i data-icon="mic"></i></button>
+    <input id="text" maxlength="4000" autocomplete="off" spellcheck="true" aria-label="Message" aria-describedby="privacy" placeholder="Ask Jarvis anything">
+    <button type="button" id="dive" aria-label="SkyDive" aria-pressed="false" title="Let Jarvis use your mouse and keyboard (Ctrl D)">
+      <i data-icon="dive"></i><span>SkyDive</span>
+    </button>
+    <button id="send" class="primary" title="Send (Enter)"><span>Send</span><i data-icon="send"></i></button>
+  </form>
+  <div id="hints"><span><kbd>Ctrl M</kbd> Microphone</span><span><kbd>Ctrl D</kbd> SkyDive</span><span><kbd>Ctrl L</kbd> Focus input</span></div>
+  <p id="privacy"></p>
+  <p id="notice" role="status"></p>
+</div>
+
+<dialog id="palette" aria-labelledby="skills-title">
+  <div class="heading"><h2 id="skills-title">Skills</h2><button data-close class="icon" aria-label="Close"><i data-icon="close"></i></button></div>
+  <label class="search"><i data-icon="search"></i><input id="palette-text" placeholder="Find a skill" autocomplete="off" aria-label="Find a skill" autofocus></label>
+  <div id="palette-list"></div>
+  <p class="note">Choose a skill to edit its example before sending.</p>
+</dialog>
+<dialog id="memory" aria-labelledby="memory-title">
+  <div class="heading"><h2 id="memory-title">Reminders &amp; memory</h2><button data-close class="icon" aria-label="Close"><i data-icon="close"></i></button></div>
+  <section><h3>Upcoming reminders</h3><ul id="next"></ul></section>
+  <section><h3>What I remember</h3><ul id="facts"></ul></section>
+  <p class="note">Keep Jarvis open to receive reminders.</p>
+  <div class="row"><button id="add-reminder" class="primary">Set a reminder</button></div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="heading"><h2 id="settings-title">Settings</h2><button data-close class="icon" aria-label="Close"><i data-icon="close"></i></button></div>
+  <div id="tabs"><button aria-pressed="true" aria-controls="toggles">Preferences</button><button aria-pressed="false" aria-controls="ai">AI service</button></div>
+  <div id="toggles"></div>
+  <form id="ai" hidden>
+    <label>Service <select id="ai-service"></select></label>
+    <div id="ai-fields">
+      <label id="ai-url-row">Address <input id="ai-url" placeholder="https://api.example.com/v1"></label>
+      <label>API key <input id="ai-key" type="password" autocomplete="off"></label>
+      <label>Model <input id="ai-model" autocomplete="off"></label>
+      <p class="note">Your messages, voice commands, saved memories, skill results and cloud SkyDive screenshots go to this service. It may charge for use.</p>
+    </div>
+    <p id="ai-error" role="alert"></p>
+    <div class="row"><button type="button" data-close>Cancel</button><button id="ai-save" class="primary">Save AI service</button></div>
+  </form>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <div class="heading"><h2 id="confirm-title">Permission required</h2></div>
+  <p id="confirm-text"></p>
+  <div class="row"><button type="button" id="confirm-no" autofocus>Don't allow</button><button type="button" class="primary" id="confirm-yes">Allow</button></div>
+</dialog>
+<dialog id="choice" aria-labelledby="choice-title" aria-describedby="choice-detail">
+  <h2 id="choice-title"></h2><p id="choice-detail"></p>
+  <div class="row"><button data-close autofocus>Cancel</button><button id="choice-yes" class="primary"></button></div>
+</dialog>
+<script src="instruments.js"></script>
+<script src="orb.js"></script>
+<script src="intro.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

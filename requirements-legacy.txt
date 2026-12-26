@@ -1,0 +1,11 @@
+-r requirements.txt
+beautifulsoup4
+instaloader
+opencv-python
+pypdf>=7.4.2
+requests
+wikipedia
+screen-brightness-control
+SoundCard
+soundfile
+moviepy<2

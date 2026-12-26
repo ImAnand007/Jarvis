@@ -1,0 +1,18 @@
+SpeechRecognition
+PyAudio
+pyttsx3
+# Jarvis's British voice. It also needs the two files listed in README.md.
+kokoro-onnx>=0.6
+pyjokes
+pyautogui
+psutil
+Pillow>=9.1
+pycaw
+wmi; platform_system == "Windows"
+screen-brightness-control
+openwakeword>=0.6
+faster-whisper>=1.2
+# PyAV 19 removed an option that faster-whisper 1.2.1 uses.
+av<19
+
+pywebview>=5

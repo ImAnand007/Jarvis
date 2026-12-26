@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'">
+<title>SkyDive</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="hud">
+<svg id="altitude" viewBox="0 0 84 190" role="img" aria-label="Steps used">
+  <path class="track" d="M14 10V180M14 10h12M14 52h7M14 95h12M14 138h7M14 180h12"/>
+  <path class="mark" id="mark" d="M32 0l12-7v14z" transform="translate(0 10)"/>
+  <text class="step" id="step" x="48" y="100">0</text><text id="of" x="48" y="118">of 40</text>
+</svg>
+<div id="now"><h2 id="goal">SkyDive</h2><p id="doing" role="status">Getting ready</p><p id="why"></p></div>
+<footer id="foot"></footer>
+<script src="hud.js"></script>
+</body>
+</html>

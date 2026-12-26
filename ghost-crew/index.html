@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ghost Crew: a website that builds itself</title>
+<meta name="description" content="Scroll, and six small cursors fly out and build a complete website in front of you, one element at a time. Scroll back and they take it apart again.">
+<meta name="theme-color" content="#17181d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ghost Crew: a website that builds itself">
+<meta property="og:description" content="Six cursors build a whole landing page while you scroll.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 3 27.5 12.5 16.5 16.5 12.5 27.5Z' fill='%235b4bff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Ghost Crew","description":"A scroll-driven page in which six cursors build a complete website.","inLanguage":"en"}</script>
+<style>
+:root{
+  --canvas:#e8e9ee; --dot:#c3c5cf; --fg:#15161b; --muted:#555865;
+  --bar:46px; --main:#5b4bff; --bw:0; --bc:#ffffff; --size:1;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --display:Anton,Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;
+}
+html[data-canvas=white]{--canvas:#ffffff;--dot:#d5d7de}
+html[data-canvas=dark]{--canvas:#222329;--dot:#43454f;--fg:#f5f5f7;--muted:#b3b5c0}
+html[data-canvas=midnight]{--canvas:#0a1030;--dot:#2a3670;--fg:#eef1ff;--muted:#a9b3dc}
+*{box-sizing:border-box;margin:0}
+html{background:#111217;-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);color:var(--fg);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffcf4a;outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- stage ---------- */
+#stage{height:1600vh;background:var(--canvas);position:relative}
+#view{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--canvas)}
+#grid{position:absolute;inset:-24px;background-image:radial-gradient(circle,var(--dot) 1.2px,transparent 1.6px);background-size:24px 24px}
+#bar{position:absolute;inset:0 0 auto;height:var(--bar);background:#17181d;color:#f3f3f6;z-index:30;display:flex;align-items:center;gap:16px;padding:0 18px;font-size:13px}
+#bar .file{display:flex;align-items:center;gap:10px;font-weight:600;white-space:nowrap}
+#bar .file svg{width:16px;height:16px}
+#crew{display:flex;margin-left:auto}
+#crew i{width:24px;height:24px;border-radius:50%;margin-left:-6px;border:2px solid #17181d;font:700 10px/20px var(--sans);text-align:center}
+#built{min-width:78px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+#line{position:absolute;left:0;right:0;bottom:-3px;height:3px;overflow:hidden}
+#line b{display:block;height:100%;transform:translateX(-100%)}
+
+#world{position:absolute;left:0;top:0;width:1200px;transform-origin:0 0;opacity:0}
+#page{position:absolute;inset:0;background:#fff;border-radius:18px;box-shadow:0 2px 6px rgba(20,22,40,.08),0 30px 80px rgba(20,22,40,.18);overflow:hidden;color:#15161b}
+.t{position:absolute;transform-origin:0 0;opacity:0}
+.tx{position:absolute;white-space:pre-wrap;font-kerning:none}
+.tx span{opacity:0}
+.tx span.on{opacity:1}
+.ln{position:absolute;transform-origin:0 50%}
+.ln>div{overflow:hidden;opacity:0}
+
+/* ---------- cursors ---------- */
+#over{position:absolute;inset:0;z-index:20;pointer-events:none}
+.cur,.sel,.caret{position:absolute;left:0;top:0}
+.cur{will-change:transform;z-index:5}
+.arrow{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+.arrow svg,.chip svg{display:block;width:32px;height:32px;overflow:visible;fill:var(--c);stroke:var(--bc);stroke-width:var(--bw);stroke-linejoin:round;paint-order:stroke}
+.arrow svg{position:absolute}
+[data-shadow=soft] .arrow svg{filter:drop-shadow(0 2px 3px rgba(10,12,30,.32))}
+[data-shadow=lifted] .arrow svg{filter:drop-shadow(4px 9px 6px rgba(10,12,30,.36))}
+[data-shadow=glow] .arrow svg{filter:drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 10px var(--c))}
+.tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;line-height:1}
+.tag b{background:var(--c);color:var(--ct);padding:6px 9px;font-weight:600;border-radius:99px}
+.tag i{font-style:normal;font-weight:500;font-size:11px;background:#17181d;color:#fff;padding:5px 7px;border-radius:99px;opacity:0}
+[data-tags=rounded] .tag :is(b,i){border-radius:6px}
+[data-tags=sharp] .tag :is(b,i){border-radius:0}
+[data-tags=hidden] .tag{display:none}
+#halo{position:absolute;left:-130px;top:-130px;width:260px;height:260px}
+#halo b{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,var(--main) 0,transparent 68%);opacity:.3;animation:pulse 3.2s ease-in-out infinite}
+[data-halo=off] #halo{display:none}
+@keyframes pulse{50%{transform:scale(1.22);opacity:.16}}
+.sel{opacity:0}
+.sel div{position:absolute;left:0;top:0;width:2000px;height:2000px}
+.sel>div{overflow:hidden}
+.sel b{position:absolute;left:0;top:0;background:#1d7afc;width:2000px;height:1.5px}
+.sel b:nth-child(n+3){width:1.5px;height:2000px}
+.sel u{position:absolute;left:-4px;top:-4px;width:8px;height:8px;background:#fff;border:1.5px solid #1d7afc}
+.caret{opacity:0;width:2px;height:1px;transform-origin:0 0}
+.caret b{display:block;width:2px;height:1px;background:#1d7afc;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* ---------- hero and finale ---------- */
+.words{position:absolute;left:0;right:0;z-index:12;text-align:center;padding:0 20px;color:var(--fg)}
+.words :is(h1,h2){font:400 min(9.6vw,17.5vh,132px)/1.04 var(--display);text-transform:uppercase;letter-spacing:-.005em;text-wrap:balance;max-width:11em;margin:auto}
+#hero{bottom:84px}
+#hint{position:absolute;left:0;right:0;bottom:30px;z-index:12;text-align:center;color:var(--muted);font-size:15px;font-weight:500}
+#fin{bottom:50px;visibility:hidden}
+#fin h2{font-size:min(8vw,14.5vh,108px);max-width:12em}
+.btn{border:0;background:var(--fg);color:var(--canvas);font-weight:600;font-size:16px;padding:15px 26px;border-radius:12px;margin-top:22px}
+.btn:hover{opacity:.86}
+
+/* ---------- customiser ---------- */
+#open{position:fixed;left:18px;bottom:18px;z-index:60;display:flex;align-items:center;gap:9px;background:#17181d;color:#fff;border:1px solid #3d3f4a;border-radius:12px;padding:12px 16px;font-size:14px;font-weight:600}
+#open:hover{background:#2a2c34}
+#open svg{width:16px;height:16px}
+#panel{position:fixed;left:18px;bottom:74px;z-index:61;width:320px;max-height:calc(100svh - 134px);overflow:auto;overscroll-behavior:contain;background:#17181d;color:#f3f3f6;border:1px solid #3d3f4a;border-radius:16px;padding:18px;font-size:13px;box-shadow:0 24px 60px rgba(0,0,0,.35);scrollbar-color:#555865 transparent}
+#panel[hidden]{display:none}
+#panel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+#panel h2{font-size:16px;font-weight:700}
+#panel fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}
+#panel legend{padding:0;margin-bottom:7px;font-weight:600;color:#c4c6d1}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row button,#reset,#close{background:#2a2c34;border:1px solid transparent;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:500}
+.row button:hover,#reset:hover,#close:hover{background:#3a3c46}
+.row button[aria-pressed=true]{background:#fff;color:#15161b}
+.row button.sw{width:34px;height:34px;padding:0;border-radius:50%;background:var(--s)}
+.row button.sw[aria-pressed=true]{box-shadow:0 0 0 2px #17181d,0 0 0 4px #fff}
+.row button.sh{width:36px;height:36px;padding:7px}
+.row button.sh svg{display:block;width:100%;height:100%;fill:currentColor}
+#panel input[type=color]{appearance:none;width:44px;height:34px;padding:3px;border:1px solid #555865;border-radius:8px;background:#2a2c34;cursor:pointer}
+#panel input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+#panel input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
+#panel input[type=range]{flex:1;min-width:0;accent-color:#ffcf4a;height:28px}
+#panel output{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------- outro ---------- */
+#outro{background:#111217;color:#f3f3f6;padding:clamp(90px,15vh,170px) clamp(22px,6vw,96px) 130px;position:relative}
+#outro .in{max-width:1180px;margin:auto}
+#outro h2{font:400 clamp(58px,11vw,164px)/1.03 var(--display);text-transform:uppercase;max-width:7em}
+#outro .lead{font-size:clamp(18px,1.7vw,22px);line-height:1.55;max-width:34em;color:#c4c6d1;margin:28px 0 64px}
+#outro ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,1fr);column-gap:64px}
+#outro li{display:grid;grid-template-columns:48px 1fr;gap:18px;padding:24px 0;border-top:1px solid #34363f}
+.chip{width:48px;height:48px;border-radius:12px;background:#73768a;display:grid;place-items:center}
+.chip svg{width:26px;height:26px}
+#outro h3{font-size:18px;margin-bottom:6px}
+#outro li p{color:#b3b5c0;line-height:1.55;font-size:15.5px}
+#outro .btn{background:#ffcf4a;color:#15161b;margin-top:52px}
+noscript p{position:relative;z-index:99;padding:80px 24px}
+
+@media (max-width:640px){
+  #bar{padding:0 12px;gap:10px;font-size:12px}
+  #crew i{width:20px;height:20px;line-height:16px;font-size:9px}
+  #built{min-width:66px}
+  .words :is(h1,h2){font-size:min(16.5vw,11vh)}
+  #fin h2{font-size:min(14vw,9vh)}
+  #hero{bottom:126px} #hint{bottom:82px} #fin{bottom:92px}
+  .tag{font-size:11px;gap:3px}.tag b{padding:5px 7px}.tag i{font-size:10px;padding:4px 6px}
+  #open{left:14px;bottom:14px}
+  #panel{left:10px;right:10px;width:auto;bottom:68px;max-height:52svh}
+  #outro ul{grid-template-columns:1fr}
+}
+@media (max-height:520px){
+  .words :is(h1,h2),#fin h2{font-size:min(5vw,13.5vh);max-width:none}
+  #hero{bottom:46px} #hint{bottom:14px} #fin{bottom:14px} .btn{margin-top:8px;padding:10px 20px}
+}
+@media (prefers-reduced-motion:reduce){#halo b,.caret b{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<section id="stage" aria-label="Six cursors build a website as you scroll">
+  <div id="view">
+    <div id="grid"></div>
+    <div id="bar">
+      <span class="file"><svg viewBox="0 0 32 32" fill="#fff" aria-hidden="true"><path d="M3 3 27.5 12.5 16.5 16.5 12.5 27.5Z"/></svg>Ghost Crew</span>
+      <span id="crew" aria-hidden="true"></span>
+      <span id="built">0% built</span>
+      <span id="line" aria-hidden="true"><b></b></span>
+    </div>
+    <div id="world" aria-hidden="true"><div id="page"></div></div>
+    <p class="sr">As you scroll, the crew builds a sample landing page for a made-up bakery planning app called Earlybake: navigation, headline, logos, features, statistics, a testimonial, pricing and a footer.</p>
+    <div id="hero" class="words"><h1>A website that builds itself.</h1></div>
+    <p id="hint">Scroll to start the crew</p>
+    <div id="fin" class="words"><h2>Built by six cursors. Now it is your turn.</h2><button class="btn" id="turn" type="button">Customise your crew</button></div>
+    <div id="over" aria-hidden="true"></div>
+  </div>
+</section>
+
+<section id="outro">
+  <div class="in">
+    <h2>Built live, every visit.</h2>
+    <p class="lead">There is no video here. Your scroll position decides where every cursor stands and how much of the page exists.</p>
+    <ul id="feats"></ul>
+    <button class="btn" id="again" type="button">Watch it again</button>
+  </div>
+</section>
+</main>
+<noscript><p>Ghost Crew needs JavaScript to run the cursors.</p></noscript>
+
+<button id="open" type="button" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5h6M12 4.5h2.5M1.5 11.5H4M8.5 11.5h6"/><circle cx="9.8" cy="4.500" r="2"/><circle cx="6.200" cy="11.500" r="2"/></svg>Customise</button>
+<aside id="panel" hidden aria-label="Customise the cursors"></aside>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const root = document.documentElement;
+const mk = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.append(e); return e; };
+
+/* ---------- maths ---------- */
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const mix = (a, b, u) => a + (b - a) * u;
+const span = (v, a, b) => clamp((v - a) / (b - a));
+const ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const soft = u => u * u * (3 - 2 * u);
+const arc = (ax, ay, bx, by, u, bend) => {           // quadratic curve, bowed sideways
+  const cx = (ax + bx) / 2 - (by - ay) * bend, cy = (ay + by) / 2 + (bx - ax) * bend, v = 1 - u;
+  return [v * v * ax + 2 * v * u * cx + u * u * bx, v * v * ay + 2 * v * u * cy + u * u * by];
+};
+
+/* ---------- crew, cursor shapes, settings ---------- */
+const CREW = [['Maya', '#ff4d6d'], ['Dev', '#1d7afc'], ['Sora', '#0ea371'], ['Leo', '#ff9500'], ['Ines', '#d63be0'], ['Kai', '#00a9c7']];
+const SHAPES = {                                      // path in a 32 x 32 box, then the hotspot
+  classic: ['M5 2V25.500L10.700 20.200 14.500 29 18.700 27.200 14.900 18.700H22.500Z', 5, 2],
+  sharp: ['M3 3 27.500 12.500 16.500 16.500 12.500 27.500Z', 3, 3],
+  dart: ['M3 3 29 15 17.500 17.500 15 29 12.300 12.300Z', 3, 3],
+  rounded: ['M5.600 3.300 25.700 11C28 11.900 27.900 14.900 25.600 15.600L18.300 17.700C18 17.800 17.800 18 17.700 18.300L15.600 25.600C14.900 27.900 11.900 28 11 25.700L3.300 5.600C2.700 4.100 4.100 2.700 5.600 3.300Z', 3.600, 3.600],
+  blade: ['M3 3 21 23.500 12.800 21.800 8.800 29.500Z', 3, 3],
+  crosshair: ['M14.500 2h3v9h-3zM14.500 21h3v9h-3zM2 14.500h9v3H2zM21 14.500h9v3h-9zM14.500 14.500h3v3h-3z', 16, 16],
+  ring: ['M16 4a12 12 0 1 0 0 24 12 12 0 0 0 0-24ZM16 8a8 8 0 1 1 0 16 8 8 0 0 1 0-16ZM16 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', 16, 16]
+};
+const MAINS = ['#5b4bff', '#ff4f1f', '#0c9f6e', '#111217'];
+const DEFAULTS = { worker: 'team', workerColor: '#7c5cff', main: MAINS[0], shape: 'sharp', border: 'none', borderColor: '#ffffff', borderWidth: 1.5, size: 1, shadow: 'none', tags: 'pill', halo: 'on', canvas: 'light' };
+const CHOICES = { worker: ['team', 'black', 'white', 'custom'], shape: Object.keys(SHAPES), border: ['none', 'on'], shadow: ['none', 'soft', 'lifted', 'glow'], tags: ['pill', 'rounded', 'sharp', 'hidden'], halo: ['on', 'off'], canvas: ['light', 'white', 'dark', 'midnight'] };
+const RANGES = { size: [.7, 1.8], borderWidth: [.5, 4] };
+const KEY = 'ghost-crew';
+const S = { ...DEFAULTS };
+try {                                                 // anything unexpected in storage is ignored
+  const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+  for (const k in DEFAULTS) {
+    const v = saved[k];
+    if (CHOICES[k] ? CHOICES[k].includes(v) : RANGES[k] ? typeof v === 'number' && v >= RANGES[k][0] && v <= RANGES[k][1] : /^#[0-9a-f]{6}$/i.test(v)) S[k] = v;
+  }
+} catch { /* storage blocked or empty: defaults stay */ }
+
+const shapeSvg = name => `<svg viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="${SHAPES[name][0]}"/></svg>`;
+const workerColor = i => ({ team: CREW[i][1], black: '#111217', white: '#ffffff', custom: S.workerColor })[S.worker];
+const lum = hex => [1, 3, 5].map(k => parseInt(hex.substr(k, 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, k) => s + c * [.2126, .7152, .0722][k], 0);
+const inkOn = hex => lum(hex) > .2 ? '#111217' : '#ffffff';
+
+/* ---------- the page the crew builds ----------
+   Each line is one task: owner (1 to 6), type, geometry. Start times are worked out
+   below: a task waits for its owner, for the box it sits on, and for the one it copies. */
+const G = '#12372a', Y = '#ffcf4a', INK = '#15161b', MUTE = '#565a66', PALE = '#f1f4ef', MINT = '#bfe5cf';
+const H = 2940, sections = [];
+let list;
+const section = fn => { list = []; fn(); sections.push(list); };
+const box = (o, id, x, y, w, h, bg, r = 0, extra = {}) => list.push({ o: o - 1, type: 'box', id, x, y, w, h, bg, r, ...extra });
+const text = (o, x, y, str, size, weight, color, extra = {}) => list.push({ o: o - 1, type: 'text', x, y, str, size, weight, color, ...extra });
+const line = (o, x, y, x2, y2, color, width = 1.5, extra = {}) => list.push({ o: o - 1, type: 'line', x, y, x2, y2, color, width, ...extra });
+const dup = (o, id, from, x, y) => list.push({ o: o - 1, type: 'dup', id, from, x, y });
+const guide = (o, x, y, x2, y2) => line(o, x, y, x2, y2, '#ff4d9d', 1.5, { dashed: true, guide: true });
+
+section(() => { // navigation
+  guide(6, 80, 0, 80, 690);
+  guide(5, 1120, 0, 1120, 690);
+  box(1, 'mark', 80, 30, 28, 28, Y, 14);
+  text(1, 118, 32, 'Earlybake', 20, 700, INK);
+  text(2, 470, 35, 'Planner', 15, 500, INK);
+  text(3, 566, 35, 'Recipes', 15, 500, INK);
+  text(2, 664, 35, 'Pricing', 15, 500, INK);
+  text(3, 754, 35, 'Stories', 15, 500, INK);
+  box(4, 'navbtn', 1000, 24, 120, 42, INK, 21);
+  text(4, 1000, 36, 'Start free', 14, 600, '#fff', { w: 120, center: true });
+  line(6, 0, 90, 1200, 90, '#e2e5e0');
+});
+section(() => { // hero
+  text(1, 80, 158, 'Fresh bread,\nwithout the\n3am guesswork.', 68, 800, G, { w: 560, lh: 1.05, ls: -.04 });
+  box(2, 'plan', 660, 148, 460, 492, G, 24);
+  text(2, 692, 176, "Tuesday's first bake", 19, 600, '#fff');
+  text(3, 80, 400, "Earlybake turns tomorrow's orders into a minute-by-minute oven plan for your whole team.", 20, 400, MUTE, { w: 480, lh: 1.5 });
+  text(4, 692, 220, '03:00', 13, 500, MINT);
+  text(5, 802, 220, '04:00', 13, 500, MINT);
+  text(4, 912, 220, '05:00', 13, 500, MINT);
+  text(5, 1022, 220, '06:00', 13, 500, MINT);
+  line(6, 692, 246, 692, 576, '#3f6a58', 1.5, { dashed: true });
+  line(6, 802, 246, 802, 576, '#3f6a58', 1.5, { dashed: true });
+  line(6, 912, 246, 912, 576, '#3f6a58', 1.5, { dashed: true });
+  line(6, 1022, 246, 1022, 576, '#3f6a58', 1.5, { dashed: true });
+  box(4, 'b1', 692, 262, 190, 46, Y, 10);
+  dup(4, 'b2', 'b1', 762, 324);
+  box(5, 'b3', 802, 386, 250, 46, MINT, 10);
+  dup(5, 'b4', 'b3', 842, 448);
+  box(2, 'b5', 912, 510, 150, 46, '#fff', 10);
+  text(1, 708, 276, 'Sourdough, 24', 15, 600, G);
+  text(6, 778, 338, 'Dark rye, 12', 15, 600, G);
+  text(4, 818, 400, 'Baguettes, 60', 15, 600, G);
+  text(5, 858, 462, 'Morning rolls, 90', 15, 600, G);
+  text(2, 928, 524, 'Focaccia, 8', 15, 600, G);
+  box(3, 'cta', 80, 524, 164, 56, G, 14);
+  text(3, 80, 542, 'Plan a bake', 16, 600, '#fff', { w: 164, center: true });
+  box(1, 'cta2', 260, 524, 186, 56, '#fff', 14, { bd: '#b9c2ba' });
+  text(1, 260, 542, 'See a sample day', 16, 600, G, { w: 186, center: true });
+  text(3, 80, 604, 'Free for your first oven. No card needed.', 14, 400, MUTE);
+  box(6, 'dotok', 692, 598, 12, 12, Y, 6);
+  text(6, 716, 595, 'Ovens free at 06:20', 14, 500, '#fff');
+});
+section(() => { // logo row
+  text(1, 80, 704, 'Made for small bakeries that open early', 15, 500, MUTE, { w: 1040, center: true });
+  box(2, 'l1', 80, 760, 24, 24, G, 12);
+  dup(3, 'l2', 'l1', 296, 760);
+  box(4, 'l3', 502, 760, 24, 24, G, 5);
+  dup(5, 'l4', 'l3', 702, 760);
+  box(6, 'l5', 926, 766, 40, 14, G, 7);
+  text(2, 114, 759, 'Nord & Rye', 20, 700, G);
+  text(3, 330, 759, 'Halfpenny', 20, 700, G);
+  text(4, 536, 759, 'Tin Street', 20, 700, G);
+  text(5, 736, 759, 'Old Mill Lane', 20, 700, G);
+  text(6, 976, 759, 'Sunday Oven', 20, 700, G);
+  line(1, 80, 830, 1120, 830, '#e2e5e0');
+});
+section(() => { // three feature cards
+  text(1, 80, 880, 'One plan, from order to oven.', 46, 800, G, { ls: -.035 });
+  box(2, 'c1', 80, 976, 330, 350, PALE, 22);
+  dup(2, 'c2', 'c1', 435, 976);
+  dup(3, 'c3', 'c1', 790, 976);
+  box(4, 'i1', 112, 1008, 56, 56, Y, 28);
+  dup(4, 'i2', 'i1', 467, 1008);
+  dup(5, 'i3', 'i1', 822, 1008);
+  line(6, 128, 1036, 137, 1046, G, 3.5);
+  line(6, 137, 1046, 153, 1027, G, 3.5);
+  line(1, 495, 1022, 495, 1037, G, 3.5);
+  line(1, 495, 1037, 506, 1044, G, 3.5);
+  line(5, 838, 1029, 862, 1029, G, 3.5);
+  line(5, 838, 1043, 854, 1043, G, 3.5);
+  text(3, 112, 1090, 'Orders come in', 24, 700, G, { ls: -.02 });
+  text(2, 467, 1090, 'Timings line up', 24, 700, G, { ls: -.02 });
+  text(4, 822, 1090, 'Everyone knows', 24, 700, G, { ls: -.02 });
+  text(3, 112, 1130, 'Wholesale, shop and website orders land in one list by 8pm.', 16, 400, MUTE, { w: 266, lh: 1.5 });
+  text(2, 467, 1130, 'Proofing, shaping and baking fit around the ovens you own.', 16, 400, MUTE, { w: 266, lh: 1.5 });
+  text(4, 822, 1130, 'Each baker sees their next job on one screen by the bench.', 16, 400, MUTE, { w: 266, lh: 1.5 });
+  box(6, 'g1', 112, 1238, 220, 12, G, 6);
+  box(6, 'g2', 112, 1260, 160, 12, Y, 6);
+  box(6, 'g3', 112, 1282, 96, 12, MINT, 6);
+  line(1, 467, 1290, 540, 1262, G, 4);
+  line(1, 540, 1262, 612, 1274, G, 4);
+  line(1, 612, 1274, 716, 1236, G, 4);
+  box(5, 'a1', 822, 1244, 46, 46, G, 23);
+  dup(5, 'a2', 'a1', 878, 1244);
+  dup(5, 'a3', 'a1', 934, 1244);
+});
+section(() => { // stats band
+  box(3, 'band', 0, 1386, 1200, 250, Y);
+  line(4, 420, 1440, 420, 1582, G, 1.5);
+  line(5, 780, 1440, 780, 1582, G, 1.5);
+  text(1, 80, 1434, '41 min', 76, 800, G, { ls: -.05 });
+  text(2, 464, 1434, '18%', 76, 800, G, { ls: -.05 });
+  text(6, 824, 1434, '5:45', 76, 800, G, { ls: -.05 });
+  text(1, 82, 1546, 'saved before every opening', 17, 500, G);
+  text(2, 466, 1546, 'less bread left unsold', 17, 500, G);
+  text(6, 826, 1546, 'first tray on the shelf', 17, 500, G);
+});
+section(() => { // testimonial
+  box(4, 'face', 80, 1722, 120, 120, MINT, 60);
+  box(4, 'head', 118, 1746, 44, 44, G, 22);
+  box(5, 'body', 104, 1796, 72, 30, G, 15);
+  text(3, 250, 1712, '\u201cWe used to plan the night on\nthe back of a flour bag. Now the\novens tell us what is next.\u201d', 42, 600, G, { w: 850, lh: 1.24, ls: -.03 });
+  line(5, 250, 1896, 298, 1896, Y, 4);
+  text(1, 318, 1884, 'Tove Lindqvist', 17, 700, INK);
+  text(2, 456, 1884, 'Head baker, Tin Street', 17, 400, MUTE);
+  line(6, 80, 1972, 1120, 1972, '#e2e5e0');
+});
+section(() => { // pricing
+  text(1, 80, 2022, 'Pay per oven, not per person.', 46, 800, G, { ls: -.035 });
+  box(2, 'p1', 80, 2118, 508, 400, PALE, 22);
+  box(3, 'p2', 612, 2118, 508, 400, G, 22);
+  text(2, 116, 2150, 'One oven', 18, 600, G);
+  text(3, 648, 2150, 'Every oven', 18, 600, Y);
+  text(4, 116, 2182, 'Free', 68, 800, G, { ls: -.045 });
+  text(5, 648, 2182, '$19', 68, 800, '#fff', { ls: -.045 });
+  text(5, 776, 2228, 'per oven, each month', 16, 400, MINT);
+  box(6, 'k1', 116, 2296, 14, 14, G, 7);
+  dup(6, 'k2', 'k1', 116, 2334);
+  dup(6, 'k3', 'k1', 116, 2372);
+  box(1, 'k4', 648, 2296, 14, 14, Y, 7);
+  dup(1, 'k5', 'k4', 648, 2334);
+  dup(1, 'k6', 'k4', 648, 2372);
+  text(4, 144, 2292, 'A plan for every night', 16, 400, INK);
+  text(2, 144, 2330, 'Up to 20 recipes', 16, 400, INK);
+  text(4, 144, 2368, 'Two bakers', 16, 400, INK);
+  text(3, 676, 2292, 'Everything in One oven', 16, 400, '#fff');
+  text(5, 676, 2330, 'As many recipes as you bake', 16, 400, '#fff');
+  text(3, 676, 2368, 'Your whole team', 16, 400, '#fff');
+  box(2, 'pb1', 116, 2424, 436, 56, '#fff', 14, { bd: '#b9c2ba' });
+  box(6, 'pb2', 648, 2424, 436, 56, Y, 14);
+  text(2, 116, 2442, 'Start with one', 16, 600, G, { w: 436, center: true });
+  text(6, 648, 2442, 'Add your ovens', 16, 600, G, { w: 436, center: true });
+});
+section(() => { // footer
+  box(1, 'foot', 0, 2580, 1200, 360, G);
+  text(2, 80, 2622, 'Earlybake', 150, 800, Y, { ls: -.055 });
+  text(3, 860, 2652, 'Planner', 16, 500, '#fff');
+  text(4, 860, 2688, 'Recipes', 16, 500, '#fff');
+  text(5, 1000, 2652, 'Pricing', 16, 500, '#fff');
+  text(6, 1000, 2688, 'Stories', 16, 500, '#fff');
+  line(1, 80, 2848, 1120, 2848, '#3f6a58');
+  text(3, 80, 2874, '\u00a9 2026 Earlybake', 14, 400, MINT);
+  text(4, 850, 2874, 'Baked early. Planned earlier.', 14, 400, MINT, { w: 270, right: true });
+});
+const tasks = sections.flat();
+const LABEL = { box: 'Rectangle', text: 'Type', line: 'Pen', dup: 'Duplicate' };
+
+/* ---------- build the DOM once ---------- */
+const page = $('#page'), world = $('#world'), over = $('#over');
+world.style.height = H + 'px';
+const byId = {};
+for (const t of tasks) {
+  if (t.id) byId[t.id] = t;
+  if (t.type === 'dup') { const s = byId[t.from]; Object.assign(t, { src: s, w: s.w, h: s.h, bg: s.bg, r: s.r, bd: s.bd }); }
+  if (t.type === 'box' || t.type === 'dup') {
+    t.el = mk('div', 't', page);
+    t.el.style.cssText = `left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${t.bg};border-radius:${t.r}px;` + (t.bd ? `border:1.5px solid ${t.bd}` : '');
+  } else if (t.type === 'line') {
+    t.len = Math.hypot(t.x2 - t.x, t.y2 - t.y);
+    t.wrap = mk('div', 'ln', page);
+    t.wrap.style.cssText = `left:${t.x}px;top:${t.y - t.width / 2}px;width:${t.len}px;height:${t.width}px;transform:rotate(${Math.atan2(t.y2 - t.y, t.x2 - t.x)}rad)`;
+    t.el = mk('div', '', t.wrap);                     // window slides one way, ink the other: a stroke that never stretches
+    t.ink = mk('div', '', t.el);
+    t.el.style.borderRadius = t.width + 'px';
+    t.ink.style.cssText = `height:${t.width}px;background:` + (t.dashed ? `repeating-linear-gradient(90deg,${t.color} 0 7px,transparent 7px 13px)` : t.color);
+  } else {
+    t.el = mk('div', 'tx', page);
+    t.lh = t.lh || 1.2;
+    t.el.style.cssText = `left:${t.x}px;top:${t.y}px;font:${t.weight} ${t.size}px/${t.lh} var(--sans);color:${t.color};letter-spacing:${t.ls || 0}em;` + (t.w ? `width:${t.w}px;` : 'white-space:pre;') + (t.center ? 'text-align:center' : t.right ? 'text-align:right' : '');
+    t.chars = [...t.str].map(c => { const s = mk('span', '', t.el); s.textContent = c; return s; });
+  }
+  t.shown = -1;
+}
+
+const workers = CREW.map(([name], i) => {
+  const el = mk('div', 'cur', over), arrow = mk('div', 'arrow', el), tag = mk('div', 'tag', el);
+  mk('b', '', tag).textContent = name;
+  const act = mk('i', '', tag);
+  const sel = mk('div', 'sel', over), clip = mk('div', '', sel), ink = mk('div', '', clip), edges = [0, 1, 2, 3].map(() => mk('b', '', ink)), grips = [mk('u', '', sel), mk('u', '', sel)];
+  const caret = mk('div', 'caret', over); mk('b', '', caret);
+  const av = mk('i', '', $('#crew')); av.textContent = name[0];
+  return { i, name, el, arrow, tag, act, sel, edges, grips, caret, clip, ink, av, q: tasks.filter(t => t.o === i), tagW: [0, 0], label: '' };
+});
+const main = { el: mk('div', 'cur', over) };
+mk('b', '', Object.assign(mk('div', '', main.el), { id: 'halo' }));
+main.arrow = mk('div', 'arrow', main.el);
+
+/* ---------- where a cursor stands inside a task, u = 0 to 1 ---------- */
+function at(t, u) {
+  if (t.type === 'box') { const s = soft(u); return [t.x + t.w * s, t.y + t.h * s]; }
+  if (t.type === 'line') { const s = soft(u); return [mix(t.x, t.x2, s), mix(t.y, t.y2, s)]; }
+  if (t.type === 'dup') { const s = ease(u); return [mix(t.src.x, t.x, s) + t.w * .5, mix(t.src.y, t.y, s) + t.h * .6]; }
+  const n = t.pts.length - 1, k = u * n;              // averaging nearby letters turns a line break into a glide
+  let x = 0, y = 0, sum = 0;
+  for (let j = -5; j <= 5; j++) {
+    const f = clamp(k + j, 0, n), a = Math.floor(f), b = Math.min(n, a + 1), w = 6 - Math.abs(j);
+    x += w * mix(t.pts[a][0], t.pts[b][0], f - a); y += w * mix(t.pts[a][1], t.pts[b][1], f - a); sum += w;
+  }
+  return [x / sum + 5, y / sum + t.size * .95];
+}
+
+/* ---------- measure and schedule ---------- */
+let total = 1, cam = [], view = {}, dirty = true;
+const N = 700;
+function schedule() {
+  for (const t of tasks) if (t.type === 'text') {
+    t.pts = [[t.x + t.chars[0].offsetLeft, t.y + t.chars[0].offsetTop]];
+    for (const c of t.chars) t.pts.push([t.x + c.offsetLeft + c.offsetWidth, t.y + c.offsetTop]);
+    t.caretH = t.chars[0].offsetHeight;
+  }
+  const free = CREW.map(() => null), done = [];
+  let gate = 0;
+  for (const sec of sections) {
+    let end = 0;
+    for (const t of sec) {
+      t.dur = t.type === 'text' ? .35 + Math.min(t.str.length * .042, 2.7) : t.type === 'dup' ? 1.05 : t.type === 'line' ? .3 + Math.min(t.len / 700, 1.5) : .5 + Math.min((t.w + t.h) / 1100, 1.4);
+      const p = at(t, 0), last = free[t.o];
+      let start = gate;
+      if (last) { const e = at(last, 1); start = Math.max(start, last.end + .22 + Math.min(Math.hypot(p[0] - e[0], p[1] - e[1]) / 700, 1.6)); }
+      for (const d of done) if ((d.type === 'box' || d.type === 'dup') && (d === t.src || (t.x >= d.x && t.y >= d.y && t.x < d.x + d.w && t.y < d.y + d.h))) start = Math.max(start, d.end + .04);
+      t.start = start; t.end = start + t.dur;
+      free[t.o] = t; done.push(t); end = Math.max(end, t.end);
+    }
+    gate = end - .5;
+    total = end;
+  }
+  const guideEnd = Math.max(...sections[1].map(t => t.end));
+  for (const t of tasks) if (t.guide) t.gone = guideEnd;
+
+  // Camera: the average place of everyone working, blurred over time so it drifts instead of jumping.
+  const raw = []; let hold = at(tasks[0], 0);
+  for (let k = 0; k <= N; k++) {
+    const T = total * k / N; let x = 0, y = 0, n = 0;
+    for (const t of tasks) if (T >= t.start && T <= t.end && !t.guide) { const p = at(t, (T - t.start) / t.dur); x += p[0]; y += p[1]; n++; }
+    if (n) hold = [x / n, y / n];
+    raw.push(hold);
+  }
+  const R = 26, blur = src => src.map((_, k) => { let x = 0, y = 0, w = 0; for (let j = -R; j <= R; j++) { const q = src[clamp(k + j, 0, N)], g = Math.exp(-j * j / 220); x += q[0] * g; y += q[1] * g; w += g; } return [x / w, y / w]; });
+  cam = blur(raw);
+}
+
+function measure() {
+  const v = $('#view'), w = v.clientWidth, h = v.clientHeight, bar = $('#bar').offsetHeight, small = w <= 640;
+  const usable = h - bar, fit = Math.min((w - (small ? 24 : 120)) / 1200, 1.15);
+  const place = el => {                               // the orbit gets whatever room is above the words
+    const top = el.offsetTop, room = top - bar;
+    return { x: w / 2, y: bar + room * .5 - 14, ry: clamp((room / 2 - (small ? 62 : 58)) / 1.07 - 8, 18, 130) };
+  };
+  view = { w, h, bar, small, cx: w / 2, cy: bar + usable / 2, scale: fit * (small ? 1.35 : 1.08), usable,
+    whole: Math.min(fit, (usable - 110) / H), hero: place($('#hero')), fin: place($('#fin')),
+    rx: small ? w / 2 - 84 : Math.min(w * .27, 360), big: small ? 2 : clamp(h / 270, 1.7, 3),
+    park: small ? [w - 48, h - 62, .55] : [w - 64, h - 84, .55], travel: $('#stage').offsetHeight - h };
+  for (const k of workers) { k.tagW[0] = k.tag.firstChild.offsetWidth; k.tagW[1] = k.tag.offsetWidth; }
+  dirty = true;
+}
+
+/* ---------- timeline, as parts of the scroll ---------- */
+const B0 = .17, B1 = .835;                            // the build
+function camera(p) {
+  const T = clamp((p - B0) / (B1 - B0)) * N, a = Math.floor(T), b = Math.min(N, a + 1);
+  let s = view.scale, x = mix(cam[a][0], cam[b][0], T - a), y = mix(cam[a][1], cam[b][1], T - a);
+  const lim = (c, half, size, pad) => size / 2 + pad <= half ? size / 2 : clamp(c, half - pad, size - half + pad);
+  x = lim(x, view.w / 2 / s, 1200, 20 / s); y = lim(y, view.usable / 2 / s, H, 36 / s);
+  const out = ease(span(p, B1, .87));                 // step back and look at the finished page
+  const z = Math.exp(mix(Math.log(s), Math.log(view.whole), out));
+  const pin = out ? (1 / s - 1 / z) / (1 / s - 1 / view.whole) : 0; // keeps the zoom from sliding sideways
+  return { s: z, x: mix(x, 600, pin), y: mix(y, H / 2, pin) };
+}
+function working(k, T) {                              // a worker's place on the page at build time T
+  const q = k.q; let j = 0;
+  while (j < q.length - 1 && T >= q[j + 1].start) j++;
+  const t = q[j];
+  if (T <= t.end) return { at: at(t, clamp((T - t.start) / t.dur)), t: T >= t.start ? t : null };
+  const a = at(t, 1), n = q[j + 1];
+  if (!n) return { at: a, t: null };
+  const b = at(n, 0), gap = n.start - t.end, need = Math.min(gap, .5 + Math.hypot(b[0] - a[0], b[1] - a[1]) / 600);
+  return { at: arc(a[0], a[1], b[0], b[1], soft(span(T, n.start - need, n.start)), (j % 2 ? 1 : -1) * .14), t: null };
+}
+const orbit = (k, c, p, clock) => {                   // same direction, different pace; the wobble never lets two collide
+  const w = clock * .42 + p * 9, a = k.i * Math.PI / 3 + w + .3 * Math.sin(w * (.55 + k.i * .13) + k.i * 2);
+  const g = 1 + (k.i % 2 ? .07 : -.07);
+  return [c.x + Math.cos(a) * view.rx * g, c.y + Math.sin(a) * c.ry * g, Math.sin(a)];
+};
+
+/* ---------- draw one frame: everything follows from p (clock only turns the idle orbit) ---------- */
+const heroEl = $('#hero'), hintEl = $('#hint'), finEl = $('#fin'), gridEl = $('#grid'), builtEl = $('#built'), lineEl = $('#line b');
+let lastPct = -1;
+const move = (el, x, y, s) => { el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)` + (s === undefined ? '' : ` scale(${s.toFixed(4)})`); };
+const px = n => n.toFixed(2) + 'px';
+
+function drawTask(t, T) {
+  const u = clamp((T - t.start) / t.dur);
+  let key = u;
+  if (t.type === 'text') key = Math.round(u * t.chars.length);
+  if (t.guide) key += span(T, t.gone, t.gone + 1);
+  if (key === t.shown) return u;
+  const was = t.shown; t.shown = key;
+  if (t.type === 'text') {
+    if (was < 0) t.chars.forEach((c, k) => c.classList.toggle('on', k < key));
+    else for (let k = Math.min(was, key); k < Math.max(was, key); k++) t.chars[k].classList.toggle('on', k < key);
+  } else if (t.type === 'line') {
+    const off = (1 - soft(u)) * t.len;
+    t.el.style.opacity = u > 0 ? (t.guide ? 1 - (key - u) : 1) : 0;
+    t.el.style.transform = `translateX(${px(-off)})`; t.ink.style.transform = `translateX(${px(off)})`;
+  } else {
+    t.el.style.opacity = u > 0 ? 1 : 0;
+    const s = t.type === 'box' ? soft(u) : ease(u);
+    if (t.type === 'box') t.el.style.transform = `scale(${s.toFixed(4)})`;
+    else t.el.style.transform = `translate(${px((t.src.x - t.x) * (1 - s))},${px((t.src.y - t.y) * (1 - s))})`;
+  }
+  return u;
+}
+
+function draw(p, clock) {
+  const T = (p - B0) / (B1 - B0) * total, c = camera(p);
+  const sx = x => view.cx + (x - c.x) * c.s, sy = y => view.cy + (y - c.y) * c.s;
+
+  // page and grid
+  const enter = soft(span(p, .075, .15)), leave = soft(span(p, .895, .925));
+  move(world, sx(0), sy(0) + (1 - enter) * view.h * .35 + leave * 60, c.s);
+  world.style.opacity = (enter * (1 - leave)).toFixed(3);
+  move(gridEl, (view.cx - c.x * view.scale) % 24, (view.cy - c.y * view.scale) % 24);
+
+  let sum = 0;
+  for (const t of tasks) sum += drawTask(t, T);
+  const pct = sum >= tasks.length - 1e-6 ? 100 : Math.floor(sum / tasks.length * 100);
+  if (pct !== lastPct) { builtEl.textContent = pct + '% built'; lastPct = pct; }
+  lineEl.style.transform = `translateX(${((sum / tasks.length - 1) * 100).toFixed(2)}%)`;
+
+  // words
+  const bye = soft(span(p, .03, .075)), hi = soft(span(p, .925, .955));
+  move(heroEl, 0, -50 * bye); heroEl.style.opacity = 1 - bye;
+  heroEl.style.visibility = bye < 1 ? 'visible' : 'hidden';
+  hintEl.style.opacity = 1 - span(p, .008, .035);
+  move(finEl, 0, 40 * (1 - hi)); finEl.style.opacity = hi;
+  finEl.style.visibility = hi > 0 ? 'visible' : 'hidden';
+
+  // main cursor: centre, then a corner to watch from, then centre again
+  const home = p < .5 ? view.hero : view.fin;
+  const away = p < .5 ? ease(span(p, .045, .15)) : 1 - ease(span(p, .87, .935));
+  const m = arc(home.x, home.y, view.park[0], view.park[1], away, p < .5 ? -.16 : .16);
+  const ms = mix(1, view.park[2], away);
+  move(main.el, m[0], m[1], ms);
+
+  for (const k of workers) {
+    let x, y, t = null, depth = 1, scale = 1;
+    const go = .022 + k.i * .009, land = B0 + (k.q[0].start / total) * (B1 - B0);
+    const ret = .868 + k.i * .006, dock = ret + .062;
+    const w = working(k, T), wx = sx(w.at[0]), wy = sy(w.at[1]);
+    if (p < land) {
+      const o = orbit(k, view.hero, p, clock), u = ease(span(p, go, Math.min(land, go + .125)));
+      [x, y] = arc(o[0], o[1], wx, wy, u, (k.i % 2 ? .32 : -.32)); depth = mix(o[2], 1, u); scale = mix(1 + o[2] * .1, 1, u);
+    } else if (p > ret) {
+      const o = orbit(k, view.fin, p, clock), u = ease(span(p, ret, dock));
+      [x, y] = arc(wx, wy, o[0], o[1], u, (k.i % 2 ? .32 : -.32)); depth = mix(1, o[2], u); scale = mix(1, 1 + o[2] * .1, u);
+    } else { x = wx; y = wy; t = w.t; }
+    move(k.el, x, y, scale);
+    k.el.style.zIndex = depth < 0 ? 4 : 6;
+
+    const label = t ? LABEL[t.type] : '';
+    if (label !== k.label) { k.label = label; if (label) k.act.textContent = label; k.act.style.opacity = label ? 1 : 0; k.tagW[1] = 0; }
+    if (!k.tagW[1]) k.tagW[1] = k.tag.offsetWidth;
+    const centred = S.shape === 'crosshair' || S.shape === 'ring', ox = (centred ? 15 : 17) * S.size, oy = (centred ? 15 : 22) * S.size;
+    const width = t ? k.tagW[1] : k.tagW[0];          // near the right edge the tag slides back into view
+    move(k.tag, ox + clamp(view.w - 6 - (x + ox + width), -width - ox - 10, 0), oy);
+
+    // selection frame and caret live in screen space, so their lines stay crisp at any zoom
+    const frame = t && t.type !== 'text' && t.type !== 'line';
+    k.sel.style.opacity = frame ? 1 : 0;
+    if (frame) {
+      const box = t.type === 'box', s = (box ? soft : ease)(clamp((T - t.start) / t.dur));
+      const X = sx(box ? t.x : mix(t.src.x, t.x, s)), Y2 = sy(box ? t.y : mix(t.src.y, t.y, s)), W = t.w * c.s * (box ? s : 1), Hh = t.h * c.s * (box ? s : 1);
+      move(k.sel, X, Y2);
+      move(k.clip, W - 2000, Hh - 2000); move(k.ink, 2000 - W, 2000 - Hh); // full-length lines, trimmed at the corner
+      move(k.edges[1], 0, Hh - 1.5); move(k.edges[3], W - 1.5, 0);
+      move(k.grips[1], W, Hh);
+    }
+    const typing = t && t.type === 'text';
+    k.caret.style.opacity = typing ? 1 : 0;
+    if (typing) { const q = t.pts[t.shown]; k.caret.style.transform = `translate(${px(sx(q[0]))},${px(sy(q[1]))}) scale(1,${(t.caretH * c.s).toFixed(2)})`; }
+  }
+}
+
+/* ---------- settings ---------- */
+function apply(save = true) {
+  const d = root.dataset;
+  d.canvas = S.canvas; d.shadow = S.shadow; d.tags = S.tags; d.halo = S.halo;
+  root.style.setProperty('--main', S.main);
+  root.style.setProperty('--bc', S.borderColor);
+  root.style.setProperty('--bw', S.border === 'on' ? S.borderWidth * 2 : 0); // half the stroke sits under the fill
+  const [, hx, hy] = SHAPES[S.shape];
+  const dress = (el, color, scale) => {
+    el.innerHTML = shapeSvg(S.shape);
+    el.firstChild.style.cssText = `left:${-hx}px;top:${-hy}px`;
+    el.style.transform = `scale(${scale})`; el.style.setProperty('--c', color);
+  };
+  const cols = workers.map((k, i) => {
+    const c = workerColor(i);
+    dress(k.arrow, c, S.size * .95);
+    k.tag.style.setProperty('--c', c); k.tag.style.setProperty('--ct', inkOn(c));
+    k.av.style.background = c; k.av.style.color = inkOn(c); k.tagW[1] = 0;
+    return c;
+  });
+  const big = S.size * view.big;
+  dress(main.arrow, S.main, big);
+  main.arrow.style.transform = `translate(${(hx - 16) * big}px,${(hy - 16) * big}px) scale(${big})`; // centred in its halo
+  $('#line b').style.background = `linear-gradient(90deg,${cols})`;
+  document.querySelectorAll('.chip').forEach((e, i) => { e.innerHTML = shapeSvg(S.shape); e.style.setProperty('--c', cols[i]); });
+  for (const b of document.querySelectorAll('#panel [data-k]')) {
+    const k = b.dataset.k;
+    if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(S[k]) === b.dataset.v);
+    else { b.value = S[k]; if (b.nextElementSibling?.tagName === 'OUTPUT') b.nextElementSibling.value = k === 'size' ? S[k].toFixed(2) + 'x' : S[k].toFixed(1); }
+  }
+  if (save) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode */ }
+  dirty = true;
+}
+
+const panel = $('#panel'), openBtn = $('#open');
+{
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const pick = (k, names = {}) => CHOICES[k].map(v => `<button type="button" data-k="${k}" data-v="${v}">${names[v] || cap(v)}</button>`).join('');
+  const colour = (k, name) => `<input type="color" data-k="${k}" aria-label="${name}">`;
+  const range = (k, name, step) => `<input type="range" data-k="${k}" min="${RANGES[k][0]}" max="${RANGES[k][1]}" step="${step}" aria-label="${name}"><output></output>`;
+  const set = (name, html) => `<fieldset><legend>${name}</legend><div class="row">${html}</div></fieldset>`;
+  panel.innerHTML = `<header><h2>Customise</h2><button type="button" id="close">Close</button></header>` +
+    set('Worker colour', pick('worker', { team: 'Team colours' }) + colour('workerColor', 'Custom worker colour')) +
+    set('Main cursor colour', MAINS.map((c, i) => `<button type="button" class="sw" data-k="main" data-v="${c}" style="--s:${c}${c === '#111217' ? ';border-color:#73768a' : ''}" aria-label="${['Violet', 'Orange', 'Green', 'Black'][i]}"></button>`).join('') + colour('main', 'Custom main cursor colour')) +
+    set('Arrow shape', CHOICES.shape.map(v => `<button type="button" class="sh" data-k="shape" data-v="${v}" aria-label="${cap(v)}" title="${cap(v)}">${shapeSvg(v)}</button>`).join('')) +
+    set('Border', pick('border') + colour('borderColor', 'Border colour') + range('borderWidth', 'Border width', .1)) +
+    set('Cursor size', range('size', 'Cursor size', .05)) +
+    set('Shadow', pick('shadow')) + set('Name tags', pick('tags')) + set('Main cursor halo', pick('halo')) + set('Canvas', pick('canvas')) +
+    `<button type="button" id="reset">Reset to defaults</button>`;
+}
+panel.addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { S[b.dataset.k] = b.dataset.v; apply(); } });
+panel.addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  S[k] = e.target.type === 'range' ? +e.target.value : e.target.value;
+  if (k === 'workerColor') S.worker = 'custom';       // choosing a colour turns that option on
+  if (k === 'borderColor' || k === 'borderWidth') S.border = 'on';
+  apply();
+});
+const toggle = show => { panel.hidden = !show; openBtn.setAttribute('aria-expanded', show); if (show) $('#close').focus({ preventScroll: true }); else openBtn.focus({ preventScroll: true }); };
+openBtn.onclick = () => toggle(panel.hidden);
+$('#close').onclick = () => toggle(false);
+$('#turn').onclick = () => toggle(true);
+$('#reset').onclick = () => { Object.assign(S, DEFAULTS); apply(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+
+/* ---------- outro ---------- */
+[['It runs backwards too', 'Scroll up and letters untype, boxes fold away and the crew retraces its steps.'],
+ ['Six people, one page', 'Each worker has their own list of jobs and waits when a job depends on someone else.'],
+ ['A camera that follows', 'The view drifts with whoever is working, then steps back to show the finished page.'],
+ ['Your crew, your look', 'Change colours, shapes, borders and tags. Your choices are still here next time.'],
+ ['Fits the screen', 'The orbit and the page resize together, from a phone to a wide monitor.'],
+ ['One plain file', 'HTML, CSS and JavaScript, with no framework or library behind it.']
+].forEach(([h, d]) => { const li = mk('li', '', $('#feats')); mk('div', 'chip', li); const b = mk('div', '', li); mk('h3', '', b).textContent = h; mk('p', '', b).textContent = d; });
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+$('#again').onclick = () => scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+
+/* ---------- loop ---------- */
+let goal = 0, pos = 0, clock = 0, before = 0;
+const stage = $('#stage');
+const read = () => clamp(-stage.getBoundingClientRect().top / view.travel);
+function layout() { measure(); schedule(); apply(false); goal = read(); }
+function frame(now) {
+  const dt = Math.min((now - before) / 1000, .1); before = now;
+  goal = read();
+  const old = pos;
+  pos = calm.matches ? goal : mix(pos, goal, 1 - Math.exp(-dt * 8));
+  if (Math.abs(goal - pos) < 2e-6) pos = goal;
+  const idle = !calm.matches && (pos < .17 || pos > .86) && stage.getBoundingClientRect().bottom > 0;
+  if (idle) clock += dt;
+  if (idle || dirty || pos !== old) { dirty = false; draw(pos, clock); }
+  requestAnimationFrame(frame);
+}
+layout(); pos = goal;
+addEventListener('resize', layout);
+document.fonts?.ready.then(layout);
+document.fonts?.addEventListener?.('loadingdone', layout);
+requestAnimationFrame(t => { before = t; frame(t); });
+})();
+</script>
+</body>
+</html>
