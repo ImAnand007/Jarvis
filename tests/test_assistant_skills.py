@@ -76,6 +76,29 @@ class MemoryTests(Isolated):
         self.assertIn("Reminder: stretch (it was due", memory.take_due(later)[0])
         self.assertEqual(memory.take_due(later), [])
 
+    def test_poll_skips_reminders_another_session_finished_after_the_read(self):
+        poller, other = jarvis_memory.Memory(), jarvis_memory.Memory()
+        poller.add_reminder("stretch", "in 1 minute")
+        poller.add_reminder("walk", "in 2 minutes")
+        poller.add_reminder("call home", "in 3 minutes")
+        snapshot = poller._pending()
+        now = datetime.now()
+        self.assertEqual(other.take_due(now + timedelta(minutes=1)), ["Reminder: stretch"])
+        other.cancel_reminder("walk")
+
+        # Resume the first poll with the rows it read before the other session ran.
+        with patch.object(poller, "_pending", return_value=snapshot):
+            self.assertEqual(poller.take_due(now + timedelta(minutes=3)), ["Reminder: call home"])
+
+    def test_cancellation_does_not_report_success_if_delivery_won(self):
+        commands, poller = jarvis_memory.Memory(), jarvis_memory.Memory()
+        commands.add_reminder("stretch", "in 1 minute")
+        snapshot = commands._pending()
+        self.assertEqual(poller.take_due(datetime.now() + timedelta(minutes=1)), ["Reminder: stretch"])
+        with patch.object(commands, "_pending", return_value=snapshot):
+            with self.assertRaises(jarvis_memory.MemoryProblem):
+                commands.cancel_reminder("stretch")
+
 
 class CommandTests(Isolated):
     def test_plain_commands_reach_the_right_skill(self):
