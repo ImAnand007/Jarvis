@@ -141,9 +141,15 @@ class Memory:
             return "You have no reminders."
         return "Your reminders:\n" + "\n".join(f"- {text}, {when}" for text, when in rows)
 
+    def _finish_reminder(self, row_id: int) -> bool:
+        # A different session may have delivered or cancelled it since _pending().
+        return bool(self._run("UPDATE reminders SET done = 1 WHERE id = ? AND done = 0 RETURNING id",
+                              (row_id,), write=True))
+
     def cancel_reminder(self, text: str) -> str:
         row = self._one_match(self._pending(), text, "reminder")
-        self._run("UPDATE reminders SET done = 1 WHERE id = ?", (row[0],), write=True)
+        if not self._finish_reminder(row[0]):
+            raise MemoryProblem(f"The reminder to {row[1]} is no longer pending.")
         return f"Cancelled the reminder to {row[1]}."
 
     def take_due(self, now: datetime | None = None) -> list[str]:
@@ -154,7 +160,8 @@ class Memory:
             when = datetime.fromisoformat(due)
             if when > now:
                 break
-            self._run("UPDATE reminders SET done = 1 WHERE id = ?", (row_id,), write=True)
+            if not self._finish_reminder(row_id):
+                continue
             late = f" (it was due at {describe(when, now)})" if now - when > timedelta(minutes=2) else ""
             messages.append(f"Reminder: {text}{late}")
         return messages
