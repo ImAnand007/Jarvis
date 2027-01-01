@@ -163,8 +163,9 @@ def pdf_reader():
         with open('py3.pdf', 'rb') as book:
             reader = pypdf.PdfReader(book)
             pages = len(reader.pages)
-            speak(f"Total pages: {pages}. Please enter the page number.")
-            pg = int(input("Page number: "))
+            prompt = f"Total pages: {pages}. Please enter the page number."
+            speak(prompt)
+            pg = int(_active_ui.ask_follow_up(prompt) if _active_ui is not None else input("Page number: "))
             if not 1 <= pg <= pages:
                 speak(f"Please choose a page from 1 to {pages}.")
                 return
