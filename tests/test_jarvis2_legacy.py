@@ -81,6 +81,13 @@ class LegacyPdfTests(unittest.TestCase):
         self.assertEqual(self.read(book, "1")[-1], "First page")
         self.assertEqual(self.read(book, "2")[-1], "Second page")
 
+    def test_dashboard_asks_for_the_pdf_page_in_the_window(self):
+        book = small_pdf("First page", "Second page")
+        with patch.object(legacy, "_active_ui") as ui:
+            ui.ask_follow_up.return_value = "2"
+            self.assertEqual(self.read(book, "1")[-1], "Second page")
+            ui.ask_follow_up.assert_called_once_with("Total pages: 2. Please enter the page number.")
+
     def test_a_page_outside_the_book_is_explained(self):
         book = small_pdf("Only page")
         for answer in ("0", "-1", "2"):
